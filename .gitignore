@@ -1,0 +1,5 @@
+.env
+.env.local
+
+# Private workstation database credentials
+/app/config/database.local.php
