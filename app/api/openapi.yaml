@@ -1,0 +1,180 @@
+openapi: 3.0.3
+info:
+  title: MLMS Phase 1 API
+  version: 1.0.0
+  description: Demonstration REST API for account registration, authentication, and firm-scoped customers.
+servers:
+  - url: http://localhost:8000/api.php
+    description: PHP built-in server route (requests go through api.php)
+security:
+  - bearerAuth: []
+paths:
+  /api/health:
+    get:
+      security: []
+      summary: Check API availability
+      responses:
+        '200': {description: API is available}
+  /api/auth/login:
+    post:
+      security: []
+      summary: Sign in and receive a short-lived Bearer token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, password]
+              properties:
+                identifier: {type: string, example: manager@example.test}
+                password: {type: string, format: password}
+      responses:
+        '200': {description: Token and stored account role}
+        '401': {description: Invalid credentials}
+        '422': {description: Missing fields}
+  /api/auth/logout:
+    post:
+      summary: Revoke the presented token
+      responses:
+        '200': {description: Token revoked}
+        '401': {description: Missing or invalid token}
+  /api/firms:
+    post:
+      summary: Register a firm for an unassigned platform Super Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [legal_name, registration_number, email, address, phone]
+              properties:
+                legal_name: {type: string}
+                registration_number: {type: string}
+                email: {type: string, format: email}
+                address: {type: string}
+                phone: {type: string, example: '+250781234567'}
+      responses:
+        '201': {description: Firm registered}
+        '401': {description: Authentication required}
+        '403': {description: Role cannot register firms}
+        '409': {description: Duplicate registration}
+  /api/customers:
+    get:
+      summary: List customers within the authenticated firm
+      responses:
+        '200': {description: Customer list}
+        '401': {description: Authentication required}
+        '403': {description: Customer account cannot access staff directory}
+    post:
+      security: []
+      summary: Customer self-registration before selecting a lending firm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, phone, nid, dob, physicalAddress, password]
+              properties:
+                name: {type: string}
+                email: {type: string, format: email}
+                phone: {type: string, example: '+250781234567'}
+                nid: {type: string, pattern: '^[0-9]{16}$'}
+                dob: {type: string, format: date}
+                physicalAddress: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '201': {description: Customer account created}
+        '409': {description: Duplicate identity/contact}
+        '422': {description: Invalid field}
+  /api/firms/{firmId}/customers:
+    parameters:
+      - {name: firmId, in: path, required: true, schema: {type: integer, minimum: 1}}
+    post:
+      summary: Register a pending KYC customer record in the Manager's firm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, phone, nid, dob, physicalAddress]
+              properties:
+                name: {type: string}
+                email: {type: string, format: email}
+                phone: {type: string}
+                nid: {type: string, pattern: '^[0-9]{16}$'}
+                dob: {type: string, format: date}
+                physicalAddress: {type: string}
+      responses:
+        '201': {description: Firm customer record created with pending KYC}
+        '401': {description: Authentication required}
+        '403': {description: Caller is not a Manager in this firm}
+        '409': {description: Duplicate identity}
+        '422': {description: Invalid field}
+  /api/customers/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+    get:
+      summary: Get one customer in the authenticated firm
+      responses:
+        '200': {description: Customer record}
+        '401': {description: Authentication required}
+        '403': {description: No firm scope}
+        '404': {description: Customer not found in this firm}
+    put:
+      summary: Replace customer fields (Manager or Super Admin)
+      responses:
+        '200': {description: Updated customer}
+        '401': {description: Authentication required}
+        '403': {description: Role cannot update customers}
+        '404': {description: Customer not found}
+        '422': {description: Invalid field}
+    patch:
+      summary: Partially update customer (Manager or Super Admin)
+      responses:
+        '200': {description: Updated customer}
+        '401': {description: Authentication required}
+        '403': {description: Role cannot update customers}
+        '404': {description: Customer not found}
+        '422': {description: Invalid field}
+    delete:
+      summary: Delete customer (Manager or Super Admin)
+      responses:
+        '204': {description: Customer deleted}
+        '401': {description: Authentication required}
+        '403': {description: Role cannot delete customers}
+        '404': {description: Customer not found}
+        '409': {description: Customer has linked records}
+  /api/customers/{id}/credit-score:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+    post:
+      summary: Calculate an educational affordability score for a firm customer
+      description: Score = 300 base + up to 200 affordability points + up to 150 employment points + 200 verified-KYC points. Not a credit approval or regulated decision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [monthly_income_rwf, monthly_expenses_rwf, monthly_debt_payments_rwf, employment_months]
+              properties:
+                monthly_income_rwf: {type: integer, minimum: 1, example: 1000000}
+                monthly_expenses_rwf: {type: integer, minimum: 0, example: 250000}
+                monthly_debt_payments_rwf: {type: integer, minimum: 0, example: 150000}
+                employment_months: {type: integer, minimum: 0, maximum: 600, example: 24}
+      responses:
+        '200': {description: Score, grade, KYC status, and component points}
+        '401': {description: Authentication required}
+        '403': {description: Firm staff role required}
+        '404': {description: Customer is not in this firm}
+        '422': {description: Invalid scoring input}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
