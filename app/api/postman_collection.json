@@ -1,0 +1,382 @@
+{
+  "info": {
+    "name": "MLMS API Development Practical",
+    "description": "Phase 1 API example. Set baseUrl to http://127.0.0.1:8000/api.php when using PHP's built-in server. Provision a Manager first. Login saves a token; create saves customerId.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "adminEmail",
+      "value": "platform-admin@example.test"
+    },
+    {
+      "key": "adminPassword",
+      "value": "replace-this-class-password"
+    },
+    {
+      "key": "managerEmail",
+      "value": "manager@example.test"
+    },
+    {
+      "key": "managerPassword",
+      "value": "replace-this-class-password"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "managerToken",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": ""
+    },
+    {
+      "key": "runSuffix",
+      "value": "class-001"
+    },
+    {
+      "key": "firmId",
+      "value": "replace-with-manager-firm-id"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api.php/api/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Health returns 200 and JSON', () => { pm.response.to.have.status(200); pm.response.to.be.json; pm.expect(pm.response.json().data.status).to.eql('ok'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Invalid login returns 401",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"identifier\":\"unknown@example.test\",\"password\":\"wrong-password\"}"
+        },
+        "url": "{{baseUrl}}/api.php/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Invalid credentials are rejected', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Public customer signup",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Aline Uwase\",\n  \"email\": \"customer-{{runSuffix}}@example.test\",\n  \"phone\": \"+250788123456\",\n  \"nid\": \"1199580023456789\",\n  \"dob\": \"1995-08-21\",\n  \"physicalAddress\": \"Kigali, Kicukiro\",\n  \"password\": \"Customer-Test-Password-42\"\n}"
+        },
+        "url": "{{baseUrl}}/api.php/api/customers"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Public customer signup returns 201', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().data.role).to.eql('Customer'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Login Manager",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"identifier\":\"{{managerEmail}}\",\"password\":\"{{managerPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/api.php/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Manager login returns token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.user.role).to.eql('Manager'); pm.collectionVariables.set('managerToken', pm.response.json().data.token); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Missing token returns 401",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api.php/api/customers"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Protected route rejects missing token', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Customer token required for staff action (manager token succeeds separately)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{managerToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"legal_name\":\"Forbidden Firm\",\"registration_number\":\"FORBIDDEN-001\",\"email\":\"forbidden@example.test\",\"address\":\"Kigali\",\"phone\":\"+250781234569\"}"
+        },
+        "url": "{{baseUrl}}/api.php/api/firms"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Wrong role is rejected', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Create firm customer (Manager)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{managerToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Postman Test Customer\",\"email\":\"customer-{{runSuffix}}@example.test\",\"phone\":\"+250788123456\",\"nid\":\"1199580023456789\",\"dob\":\"1995-08-21\",\"physicalAddress\":\"Kigali, Kicukiro\"}"
+        },
+        "url": "{{baseUrl}}/api.php/api/firms/{{firmId}}/customers"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Customer is created', () => { pm.response.to.have.status(201); pm.collectionVariables.set('customerId', pm.response.json().data.id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 List customers in Manager firm",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{managerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api.php/api/customers"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Directory returns JSON list', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Get customer",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{managerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api.php/api/customers/{{customerId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Customer record returned', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.id).to.eql(Number(pm.collectionVariables.get('customerId'))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Patch phone",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{managerToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Postman Test Customer\",\"email\":\"customer-{{runSuffix}}@example.test\",\"phone\":\"+250788654321\",\"nid\":\"1199580023456789\",\"dob\":\"1995-08-21\",\"physicalAddress\":\"Kigali, Kicukiro\"}"
+        },
+        "url": "{{baseUrl}}/api.php/api/customers/{{customerId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Partial update succeeds', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Delete customer",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{managerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api.php/api/customers/{{customerId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Delete returns 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 Revoke Manager token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{managerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api.php/api/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Token revocation succeeds', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 Credit score customer (Manager)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{managerToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"monthly_income_rwf\": 1000000,\n  \"monthly_expenses_rwf\": 250000,\n  \"monthly_debt_payments_rwf\": 150000,\n  \"employment_months\": 24\n}"
+        },
+        "url": "{{baseUrl}}/api.php/api/customers/{{customerId}}/credit-score"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Score is returned with grade', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.score).to.be.within(300,850); pm.expect(pm.response.json().data.grade).to.be.oneOf(['A','B','C','D']); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
