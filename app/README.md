@@ -26,10 +26,9 @@ On a new database, run both additive migrations:
 
 ```bash
 psql -h localhost -U postgres -d money_Lending_Db -v ON_ERROR_STOP=1 -f app/database/phase1.sql
-psql -h localhost -U postgres -d money_Lending_Db -v ON_ERROR_STOP=1 -f app/database/customer_portal.sql
 ```
 
-They create/use `mlms_phase1` within the existing database. PDO uses this schema through its connection search path. Existing wider-project tables in `public` are preserved and are not automatically imported. This OOP refactor does not rename database columns or require another data migration.
+It creates/updates the base and customer portal tables in `mlms_phase1` within the existing database. PDO uses this schema through its connection search path. Existing wider-project tables in `public` are preserved and are not automatically imported. This OOP refactor does not rename database columns or require another data migration.
 
 ## Where the files moved
 
