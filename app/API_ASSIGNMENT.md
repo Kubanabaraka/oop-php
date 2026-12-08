@@ -73,7 +73,7 @@ Base URL for PHP's built-in server is `http://127.0.0.1:8000`. For PHP's built-i
 ## Run it
 
 1. Open a terminal in the repository and start the site: `php -S 127.0.0.1:8000 -t app`.
-2. Apply the Phase 1 and customer portal migrations. They now also create the `api_tokens` table: `psql -h localhost -U postgres -d money_Lending_Db -v ON_ERROR_STOP=1 -f app/database/phase1.sql` followed by `psql -h localhost -U postgres -d money_Lending_Db -v ON_ERROR_STOP=1 -f app/database/customer_portal.sql`.
+2. Apply the complete idempotent schema: `psql -h localhost -U postgres -d money_Lending_Db -v ON_ERROR_STOP=1 -f app/database/phase1.sql`. It creates the base tables, customer portal structures, and `api_tokens` table in the `mlms_phase1` schema.
 3. Register a firm in the existing browser app. This creates its first Super Admin.
 4. The API does not create a Manager account over HTTP. Provision one through `MLMS_MANAGER_PASSWORD='a-long-class-password' php app/console/create_manager.php FIRM_ID manager@example.test +250781234568`. For class work, use throwaway credentials. A Manager is allowed to manage customers; a Super Admin can administer existing customer records.
 5. Import `app/api/postman_collection.json` into Postman. Set `baseUrl` to `http://127.0.0.1:8000` for the PHP built-in server. Set the Manager email/password, firm ID, and `runSuffix` to valid values before a run. Customer signup is public and creates the personal account; Manager login stores `managerToken` for firm directory actions. Run health, signup, login, customer create/list/get/patch/score/delete cases.
